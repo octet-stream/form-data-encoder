@@ -1,8 +1,8 @@
 {
-  "$schema": "https://biomejs.dev/schemas/1.8.3/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
   "linter": {
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "complexity": {
         "noForEach": "off"
       },
@@ -31,7 +31,6 @@
     }
   },
   "files": {
-    "include": ["**/*.ts", "**/*.js"],
-    "ignore": ["node_modules", "lib"]
+    "includes": ["**/*.ts", "**/*.js", "!**/node_modules", "!**/lib"]
   }
 }

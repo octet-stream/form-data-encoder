@@ -1,18 +1,19 @@
-import test from "ava"
+import assert from "node:assert/strict"
+import {test} from "node:test"
 
-import {ReadableStream} from "web-streams-polyfill"
 import {stub} from "sinon"
+import {ReadableStream} from "web-streams-polyfill"
 
-import {getStreamIterator} from "./getStreamIterator.js"
-import {isAsyncIterable} from "./isAsyncIterable.js"
+import {getStreamIterator} from "#lib/utils/getStreamIterator.ts"
+import {isAsyncIterable} from "#lib/utils/isAsyncIterable.ts"
 
-test("Returns async iterable for streams w/ Symbol.asyncIterator", t => {
+test("Returns async iterable for streams w/ Symbol.asyncIterator", () => {
   const stream = new ReadableStream()
 
-  t.true(isAsyncIterable(getStreamIterator(stream)))
+  assert.ok(isAsyncIterable(getStreamIterator(stream)))
 })
 
-test("Iterates over given stream", async t => {
+test("Iterates over given stream", async () => {
   const expected = "Some text"
 
   const stream = new ReadableStream({
@@ -30,18 +31,18 @@ test("Iterates over given stream", async t => {
 
   actual += decoder.decode()
 
-  t.is(actual, expected)
+  assert.equal(actual, expected)
 })
 
-test("Returns async iterable for streams w/o Symbol.asyncIterator", t => {
+test("Returns async iterable for streams w/o Symbol.asyncIterator", () => {
   const stream = new ReadableStream()
 
   stub(stream, Symbol.asyncIterator).get(() => undefined)
 
-  t.false(getStreamIterator(stream) instanceof ReadableStream)
+  assert.equal(getStreamIterator(stream) instanceof ReadableStream, false)
 })
 
-test("Iterates over the stream using fallback", async t => {
+test("Iterates over the stream using fallback", async () => {
   const expected = "Some text"
 
   const stream = new ReadableStream({
@@ -61,17 +62,22 @@ test("Iterates over the stream using fallback", async t => {
 
   actual += decoder.decode()
 
-  t.is(actual, expected)
+  assert.equal(actual, expected)
 })
 
-test("Throws TypeError for unsupported data sources", t => {
+test("Throws TypeError for unsupported data sources", () => {
   // @ts-expect-error
   const trap = () => getStreamIterator({})
 
-  t.throws(trap, {
-    instanceOf: TypeError,
-    message:
+  assert.throws(trap, (error: TypeError) => {
+    assert.ok(error instanceof TypeError)
+    assert.equal(
+      error.message,
+
       "Unsupported data source: Expected either " +
-      "ReadableStream or async iterable."
+        "ReadableStream or async iterable."
+    )
+
+    return true
   })
 })

@@ -1,4 +1,4 @@
-import type {FormDataEncoderHeaders, RawHeaders} from "./Headers.js"
+import type {FormDataEncoderHeaders, RawHeaders} from "./Headers.ts"
 
 function getProperty(
   target: RawHeaders,

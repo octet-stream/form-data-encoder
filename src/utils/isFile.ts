@@ -1,6 +1,6 @@
-import type {FileLike} from "../FileLike.js"
+import type {FileLike} from "../FileLike.ts"
 
-import {isFunction} from "./isFunction.js"
+import {isFunction} from "./isFunction.ts"
 
 /**
  * Check if given object is `File`.
@@ -21,7 +21,7 @@ import {isFunction} from "./isFunction.js"
  * isFile(new File(["Content"], "file.txt")) // -> true
  * ```
  *
- * However, if you pass a Node.js `Buffer`, or `Blob`, or `ReadStream`, it will return `false`:
+ * However, if you pass a Node.ts `Buffer`, or `Blob`, or `ReadStream`, it will return `false`:
  *
  * ```js
  * import {isFile} from "form-data-encoder"

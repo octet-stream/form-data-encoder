@@ -1,6 +1,6 @@
 import test from "ava"
 
-import {File, Blob} from "formdata-node"
+import {Blob, File} from "formdata-node"
 
 import type {FileLike} from "../FileLike.js"
 import {isFile} from "./isFile.js"

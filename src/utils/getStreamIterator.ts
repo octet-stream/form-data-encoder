@@ -1,6 +1,6 @@
-import {isReadableStreamFallback} from "./isReadableStreamFallback.js"
-import {isAsyncIterable} from "./isAsyncIterable.js"
-import {chunk} from "./chunk.js"
+import {chunk} from "./chunk.ts"
+import {isAsyncIterable} from "./isAsyncIterable.ts"
+import {isReadableStreamFallback} from "./isReadableStreamFallback.ts"
 
 /**
  * Reads from given ReadableStream
@@ -47,7 +47,7 @@ export const getStreamIterator = (
     return chunkStream(readStream(source))
   }
 
-  // Throw an error otherwise (for example, in case if encountered Node.js Readable stream without Symbol.asyncIterator method)
+  // Throw an error otherwise (for example, in case if encountered Node.ts Readable stream without Symbol.asyncIterator method)
   throw new TypeError(
     "Unsupported data source: Expected either ReadableStream or async iterable."
   )

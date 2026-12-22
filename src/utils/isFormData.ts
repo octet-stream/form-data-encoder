@@ -1,5 +1,5 @@
-import type {FormDataLike} from "../FormDataLike.js"
-import {isFunction} from "./isFunction.js"
+import type {FormDataLike} from "../FormDataLike.ts"
+import {isFunction} from "./isFunction.ts"
 
 /**
  * Check if given object is FormData
