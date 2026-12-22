@@ -6,7 +6,7 @@ mkShell {
   packages = [
     nixd
     nixfmt-rfc-style
-    nodejs_22
-    corepack_22
+    nodejs_26
+    corepack
   ];
 }
