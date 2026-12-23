@@ -16,6 +16,7 @@
     "editor.formatOnSave": true
   },
   "json.schemaDownload.trustedDomains": {
-    "https://biomejs.dev": true
+    "https://biomejs.dev": true,
+    "https://unpkg.com/%40changesets/config%404.1.0/schema.json": true,
   }
 }

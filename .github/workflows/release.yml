@@ -10,7 +10,7 @@ concurrency: ${{ github.workflow }}-${{ github.ref }}
 jobs:
   release:
     name: Release
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
 
     permissions:
       id-token: write
@@ -26,7 +26,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Setup pnpm
         id: pnpm-install
@@ -53,11 +53,10 @@ jobs:
 
       - name: Create a Pull Request for a new release
         id: changesets
-        env:
-          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
-          title: Next release
-          commit: Bump version
-          publish: pnpm run release
-          version: pnpm exec changeset version
+          github-token: ${{secrets.GITHUB_TOKEN}}
+          pr-title: Next release
+          commit-message: Bump version
+          publish-script: pnpm run release
+          version-script: pnpm exec changeset version
