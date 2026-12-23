@@ -1,16 +1,18 @@
 import assert from "node:assert/strict"
-import {test} from "node:test"
+import {suite, test} from "node:test"
 
 import {createBoundary} from "#lib/utils/createBoundary.ts"
 
-test("Returns a string", () => {
-  const result = createBoundary()
+suite("Boundary generator", () => {
+  test("Returns a string", () => {
+    const result = createBoundary()
 
-  assert.equal(typeof result, "string")
-})
+    assert.equal(typeof result, "string")
+  })
 
-test("Returns a string that passes regex of valid range", () => {
-  const result = createBoundary()
+  test("Returns a string that passes regex of valid range", () => {
+    const result = createBoundary()
 
-  assert.match(result, /^[a-zA-Z0-9'_-]+$/)
+    assert.match(result, /^[a-zA-Z0-9'_-]+$/)
+  })
 })

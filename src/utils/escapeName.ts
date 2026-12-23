@@ -1,3 +1,7 @@
+export const CR = "%0D"
+export const LF = "%0A"
+export const Q = "%22"
+
 /**
  * Escape fieldname following the spec requirements.
  *
@@ -8,7 +12,4 @@
  * @api private
  */
 export const escapeName = (name: unknown) =>
-  String(name)
-    .replace(/\r/g, "%0D") // CR
-    .replace(/\n/g, "%0A") // LF
-    .replace(/"/g, "%22")
+  String(name).replace(/\r/g, CR).replace(/\n/g, LF).replace(/"/g, Q)

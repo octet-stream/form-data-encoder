@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import {test} from "node:test"
+import {suite, test} from "node:test"
 
 import {stub} from "sinon"
 import {ReadableStream} from "web-streams-polyfill"
@@ -7,77 +7,79 @@ import {ReadableStream} from "web-streams-polyfill"
 import {getStreamIterator} from "#lib/utils/getStreamIterator.ts"
 import {isAsyncIterable} from "#lib/utils/isAsyncIterable.ts"
 
-test("Returns async iterable for streams w/ Symbol.asyncIterator", () => {
-  const stream = new ReadableStream()
+suite("Stream iterator helpers", () => {
+  test("Returns async iterable for streams w/ Symbol.asyncIterator", () => {
+    const stream = new ReadableStream()
 
-  assert.ok(isAsyncIterable(getStreamIterator(stream)))
-})
-
-test("Iterates over given stream", async () => {
-  const expected = "Some text"
-
-  const stream = new ReadableStream({
-    pull(controller) {
-      controller.enqueue(new TextEncoder().encode(expected))
-      controller.close()
-    }
+    assert.ok(isAsyncIterable(getStreamIterator(stream)))
   })
 
-  let actual = ""
-  const decoder = new TextDecoder()
-  for await (const chunk of getStreamIterator(stream)) {
-    actual += decoder.decode(chunk, {stream: true})
-  }
+  test("Iterates over given stream", async () => {
+    const expected = "Some text"
 
-  actual += decoder.decode()
+    const stream = new ReadableStream({
+      pull(controller) {
+        controller.enqueue(new TextEncoder().encode(expected))
+        controller.close()
+      }
+    })
 
-  assert.equal(actual, expected)
-})
-
-test("Returns async iterable for streams w/o Symbol.asyncIterator", () => {
-  const stream = new ReadableStream()
-
-  stub(stream, Symbol.asyncIterator).get(() => undefined)
-
-  assert.equal(getStreamIterator(stream) instanceof ReadableStream, false)
-})
-
-test("Iterates over the stream using fallback", async () => {
-  const expected = "Some text"
-
-  const stream = new ReadableStream({
-    pull(controller) {
-      controller.enqueue(new TextEncoder().encode(expected))
-      controller.close()
+    let actual = ""
+    const decoder = new TextDecoder()
+    for await (const chunk of getStreamIterator(stream)) {
+      actual += decoder.decode(chunk, {stream: true})
     }
+
+    actual += decoder.decode()
+
+    assert.equal(actual, expected)
   })
 
-  stub(stream, Symbol.asyncIterator).get(() => undefined)
+  test("Returns async iterable for streams w/o Symbol.asyncIterator", () => {
+    const stream = new ReadableStream()
 
-  let actual = ""
-  const decoder = new TextDecoder()
-  for await (const chunk of getStreamIterator(stream)) {
-    actual += decoder.decode(chunk, {stream: true})
-  }
+    stub(stream, Symbol.asyncIterator).get(() => undefined)
 
-  actual += decoder.decode()
+    assert.equal(getStreamIterator(stream) instanceof ReadableStream, false)
+  })
 
-  assert.equal(actual, expected)
-})
+  test("Iterates over the stream using fallback", async () => {
+    const expected = "Some text"
 
-test("Throws TypeError for unsupported data sources", () => {
-  // @ts-expect-error
-  const trap = () => getStreamIterator({})
+    const stream = new ReadableStream({
+      pull(controller) {
+        controller.enqueue(new TextEncoder().encode(expected))
+        controller.close()
+      }
+    })
 
-  assert.throws(trap, (error: TypeError) => {
-    assert.ok(error instanceof TypeError)
-    assert.equal(
-      error.message,
+    stub(stream, Symbol.asyncIterator).get(() => undefined)
 
-      "Unsupported data source: Expected either " +
-        "ReadableStream or async iterable."
-    )
+    let actual = ""
+    const decoder = new TextDecoder()
+    for await (const chunk of getStreamIterator(stream)) {
+      actual += decoder.decode(chunk, {stream: true})
+    }
 
-    return true
+    actual += decoder.decode()
+
+    assert.equal(actual, expected)
+  })
+
+  test("Throws TypeError for unsupported data sources", () => {
+    // @ts-expect-error
+    const trap = () => getStreamIterator({})
+
+    assert.throws(trap, (error: TypeError) => {
+      assert.ok(error instanceof TypeError)
+      assert.equal(
+        error.message,
+
+        "Unsupported data source: Expected either " +
+          "ReadableStream or async iterable."
+      )
+
+      return true
+    })
   })
 })
