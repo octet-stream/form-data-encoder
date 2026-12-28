@@ -1,5 +1,11 @@
 # form-data-encoder
 
+## 4.1.1
+
+### Patch Changes
+
+- [#36](https://github.com/octet-stream/form-data-encoder/pull/36) [`9ce8d09`](https://github.com/octet-stream/form-data-encoder/commit/9ce8d092211ce1b5486d438b145adf3080152499) Thanks [@octet-stream](https://github.com/octet-stream)! - Update documentation
+
 ## 4.1.0
 
 ### Minor Changes
