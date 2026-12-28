@@ -26,7 +26,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Setup pnpm
         id: pnpm-install
@@ -55,9 +55,9 @@ jobs:
         id: changesets
         env:
           GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
-        uses: changesets/action@v1
+        uses: changesets/action@v2
         with:
-          title: Next release
-          commit: Bump version
-          publish: pnpm run release
-          version: pnpm exec changeset version
+          pr-title: Next release
+          commit-message: Bump version
+          publish-script: pnpm run release
+          version-script: pnpm exec changeset version
