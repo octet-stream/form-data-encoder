@@ -1,6 +1,7 @@
 import type {FileLike} from "./FileLike.ts"
 import type {FormDataLike} from "./FormDataLike.ts"
 import {chunk} from "./utils/chunk.ts"
+import {consumeFormParts} from "./utils/consume.ts"
 import {createBoundary} from "./utils/createBoundary.ts"
 import {escapeName} from "./utils/escapeName.ts"
 import {getStreamIterator} from "./utils/getStreamIterator.ts"
@@ -37,7 +38,7 @@ const readonlyProp: PropertyDescriptor = {writable: false, configurable: false}
 export class FormDataEncoder {
   readonly #CRLF: string = "\r\n"
 
-  readonly #CRLF_BYTES: Uint8Array
+  readonly #CRLF_BYTES: Uint8Array<ArrayBuffer>
 
   readonly #CRLF_BYTES_LENGTH: number
 
@@ -51,7 +52,7 @@ export class FormDataEncoder {
   /**
    * Returns form-data footer bytes
    */
-  readonly #footer: Uint8Array
+  readonly #footer: Uint8Array<ArrayBuffer>
 
   /**
    * FormData instance
@@ -203,7 +204,10 @@ export class FormDataEncoder {
     })
   }
 
-  #getFieldHeader(name: string, value: FileLike | Uint8Array): Uint8Array {
+  #getFieldHeader(
+    name: string,
+    value: FileLike | Uint8Array<ArrayBuffer>
+  ): Uint8Array<ArrayBuffer> {
     let header = ""
 
     header += `${this.#DASHES}${this.boundary}${this.#CRLF}`
@@ -253,6 +257,29 @@ export class FormDataEncoder {
   }
 
   /**
+   * Reads muiltipart-encoded data from the form and returns Uint8Array
+   *
+   * Takes `onSideError` callback that will be called if the form has no known `content-length`.
+   *
+   * The callback **must** throw an error.
+   */
+  async #readBytes(onSizeError: () => never): Promise<Uint8Array<ArrayBuffer>> {
+    if (!this.contentLength) {
+      onSizeError()
+    }
+
+    const view = new Uint8Array(Number(this.contentLength))
+
+    let offset = 0
+    for await (const chunk of consumeFormParts(this.values())) {
+      view.set(chunk, offset)
+      offset += chunk.length
+    }
+
+    return view
+  }
+
+  /**
    * Creates an iterator allowing to go through form-data parts (with metadata).
    * This method **will not** read the files and **will not** split values big into smaller chunks.
    *
@@ -290,7 +317,8 @@ export class FormDataEncoder {
    * console.log(await response.json())
    * ```
    */
-  *values(): Generator<Uint8Array | FileLike, void, undefined> {
+  // TODO: Deprecate and rename to `parts()`
+  *values(): Generator<Uint8Array<ArrayBuffer> | FileLike, void, undefined> {
     for (const [name, raw] of this.#form) {
       const value = isFile(raw)
         ? raw
@@ -339,6 +367,7 @@ export class FormDataEncoder {
    * console.log(await response.json())
    * ```
    */
+  // TODO: Deprecate this method and suggest .stream as an alternative
   async *encode(): AsyncGenerator<Uint8Array, void, undefined> {
     for (const part of this.values()) {
       if (isFile(part)) {
@@ -350,9 +379,109 @@ export class FormDataEncoder {
   }
 
   /**
+   * Returns a [`Promise`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) that resolves with a string containing the contents of the multipart-encoded form-data, interpreted as UTF-8.
+   */
+  async text(): Promise<string> {
+    if (!this.contentLength) {
+      throw new Error(
+        "Unable to create string: The whole size of the form is unknown. Please, use .textStream() method instead."
+      )
+    }
+
+    const decoder = new TextDecoder()
+
+    let result = ""
+    for await (const chunk of consumeFormParts(this.values())) {
+      result += decoder.decode(chunk, {stream: true})
+    }
+
+    result += decoder.decode()
+
+    return result
+  }
+
+  /**
+   * Returns a new [`ReadableStream`](https://developer.mozilla.org/en-US/docs/Web/API/ReadableStream) that allows to read `multipart/form-data` content as `UTF-8` decoded strings.
+   * It is equivalent to piping `encoder.stream()` through a [`TextDecoderStream`](https://developer.mozilla.org/en-US/docs/Web/API/TextDecoderStream/TextDecoderStream) set up with `UTF-8`.
+   *
+   * @example
+   *
+   * ```ts
+   * import {FormDataEncoder} from "form-data-encoder"
+   *
+   * const form = new FormData()
+   *
+   * form.set("greeting", "Hello, World!")
+   *
+   * const encoder = new FormDataEncoder(form)
+   *
+   * const text = (await Array.fromAsync(encoder.textStream())).join("")
+   * ```
+   */
+  textStream(): ReadableStream<string> {
+    const decoder = new TextDecoderStream()
+    const stream = this.stream()
+
+    // biome-ignore lint/suspicious/noExplicitAny: Try and fix type incompatibility later
+    return stream.pipeThrough(decoder as any)
+  }
+
+  /**
+   * Returns a [`Promise`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) that resolves with the contents of the muiltipart-encoded form-data as binary data contained in an [`ArrayBuffer`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ArrayBuffer).
+   */
+  async arrayBuffer(): Promise<ArrayBuffer> {
+    const view = await this.#readBytes(() => {
+      throw new Error(
+        "Unable to create ArrayBuffer: The whole size of the form is unknown. Please, use .stream() method instead."
+      )
+    })
+
+    return view.buffer
+  }
+
+  /**
+   * Returns a [`Promise`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) that resolves with the contents of the muiltipart-encoded form-data as binary data contained in an [`Uint8Array`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array).
+   */
+  async bytes(): Promise<Uint8Array<ArrayBuffer>> {
+    return this.#readBytes(() => {
+      throw new Error(
+        "Unable to create Uint8Array: The whole size of the form is unknown. Please, use .stream() method instead."
+      )
+    })
+  }
+
+  /**
+   * Returns a [`ReadableStream`](https://developer.mozilla.org/en-US/docs/Web/API/ReadableStream) which upon reading returns the data contained within the multipart-encoded form-data.
+   */
+  stream(): ReadableStream<Uint8Array<ArrayBuffer>> {
+    const iterator = consumeFormParts(this.values(), true)
+
+    return new ReadableStream<Uint8Array<ArrayBuffer>>({
+      async pull(controller) {
+        const result = await iterator.next()
+
+        if (result.done) {
+          return queueMicrotask(() => controller.close())
+        }
+
+        controller.enqueue(result.value)
+      },
+
+      async cancel() {
+        await iterator.return()
+      }
+    })
+  }
+
+  /**
    * Creates an iterator allowing to read through the encoder data using for...of loops
    */
-  [Symbol.iterator](): Generator<Uint8Array | FileLike, void, undefined> {
+  // TODO: Deprecate this method
+  [Symbol.iterator](): Generator<
+    Uint8Array<ArrayBuffer> | FileLike,
+    void,
+    undefined
+  > {
     return this.values()
   }
 
@@ -360,6 +489,7 @@ export class FormDataEncoder {
    * Creates an **async** iterator allowing to read through the encoder data using for-await...of loops
    */
   [Symbol.asyncIterator](): AsyncGenerator<Uint8Array, void, undefined> {
+    // TODO: Use `.stream()` instead
     return this.encode()
   }
 }

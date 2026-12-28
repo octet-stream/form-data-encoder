@@ -61,6 +61,7 @@
     "@types/node": "26.6.12",
     "@types/sinon": "22.0.2",
     "c8": "12.0.0",
+    "dedent": "1.7.2",
     "del-cli": "8.0.1",
     "formdata-node": "6.0.3",
     "husky": "9.1.7",

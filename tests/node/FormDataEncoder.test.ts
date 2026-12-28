@@ -1,14 +1,18 @@
+// @ts-nocheck: Fix types later
+
 import assert from "node:assert/strict"
 import {readFile} from "node:fs/promises"
 import {EOL} from "node:os"
 import {Readable} from "node:stream"
-import {test} from "node:test"
+import {text} from "node:stream/consumers"
+import {suite, test} from "node:test"
 
+import dedent from "dedent"
 import {Blob, File, FormData} from "formdata-node"
 import {fileFromPath} from "formdata-node/file-from-path"
 
 import {FormDataEncoder} from "#lib/FormDataEncoder.ts"
-
+import {formDataFromString} from "#tests/utils/formDataFromString.ts"
 import readLine from "#tests/utils/readLine.ts"
 import readStream from "#tests/utils/readStream.ts"
 import skip from "#tests/utils/skipIterations.ts"
@@ -579,6 +583,209 @@ test("Can be read through using Blob", async () => {
 
     true
   )
+})
+
+suite("Form encoder", () => {
+  suite("text()", () => {
+    test("returns string", async () => {
+      const form = new FormData()
+
+      form.set("field", "Some field")
+
+      const encoder = new FormDataEncoder(form)
+
+      assert.equal(typeof (await encoder.text()), "string")
+    })
+
+    test("returned string has the size of encoded form", async () => {
+      const form = new FormData()
+
+      form.set("field", "Some field")
+
+      const encoder = new FormDataEncoder(form)
+
+      assert.equal(
+        `${Buffer.byteLength(await encoder.text())}`,
+
+        encoder.contentLength
+      )
+    })
+
+    test("consumes multipart-encoded data", async () => {
+      const boundary = "test-boundary-string-123"
+
+      const fieldData =
+        "I beat Twilight Sparkle and all I got was this lousy t-shirt"
+
+      const expected = `${dedent`
+      --${boundary}
+      Content-Disposition: form-data; name="field"
+
+      ${fieldData}
+      --${boundary}--
+    `.replaceAll("\n", "\r\n")}\r\n\r\n`
+
+      const form = new FormData()
+
+      form.set("field", fieldData)
+
+      const encoder = new FormDataEncoder(form, boundary)
+      const actual = await encoder.text()
+
+      assert.equal(actual, expected)
+    })
+
+    suite("errors", () => {
+      test.todo("throws Error when size of the form is unknown")
+    })
+  })
+
+  suite("textStream()", () => {
+    test("returns ReadableStream", () => {
+      const form = new FormData()
+
+      form.set("field", "Some field")
+
+      const encoder = new FormDataEncoder(form)
+
+      assert.equal(encoder.textStream() instanceof ReadableStream, true)
+    })
+
+    test("consumes multipart-encoded data", async () => {
+      const boundary = "test-boundary-string-123"
+
+      const fieldData =
+        "I beat Twilight Sparkle and all I got was this lousy t-shirt"
+
+      const expected = formDataFromString(`
+        --${boundary}
+        Content-Disposition: form-data; name="field"
+
+        ${fieldData}
+        --${boundary}--
+      `)
+
+      const form = new FormData()
+
+      form.set("field", fieldData)
+
+      const encoder = new FormDataEncoder(form, boundary)
+      const actual = (await Array.fromAsync(encoder.textStream())).join("")
+
+      assert.equal(actual, expected)
+    })
+  })
+
+  suite("arrayBuffer()", () => {
+    test("returns ArrayBuffer object", async () => {
+      const form = new FormData()
+
+      form.set("field", "Some field")
+
+      const encoder = new FormDataEncoder(form)
+      const buffer = await encoder.arrayBuffer()
+
+      assert.equal(buffer instanceof ArrayBuffer, true)
+    })
+
+    test("the size of ArrayBuffer matches the size of the form", async () => {
+      const form = new FormData()
+
+      form.set("field", "Some field")
+
+      const encoder = new FormDataEncoder(form)
+      const buffer = await encoder.arrayBuffer()
+
+      assert.equal(`${buffer.byteLength}`, encoder.contentLength)
+    })
+
+    test("consumes multipart-encoded data", async () => {
+      const boundary = "test-boundary-string-123"
+      const fieldData = "Some field"
+      const expected = formDataFromString(`
+        --${boundary}
+        Content-Disposition: form-data; name="field"
+
+        ${fieldData}
+        --${boundary}--
+      `)
+
+      const form = new FormData()
+
+      form.set("field", fieldData)
+
+      const encoder = new FormDataEncoder(form, boundary)
+      const actual = new TextDecoder().decode(await encoder.arrayBuffer())
+
+      assert.equal(actual, expected)
+    })
+
+    suite("errors", () => {
+      test.todo("throws Error when size of the form is unknown")
+    })
+  })
+
+  suite("bytes()", () => {
+    test("returns Uint8Array", async () => {
+      const form = new FormData()
+
+      form.set("field", "Some field")
+
+      const encoder = new FormDataEncoder(form)
+      const view = await encoder.bytes()
+
+      assert.equal(view instanceof Uint8Array, true)
+    })
+
+    test("the size of Uint8Array matches the size of the form", async () => {
+      const form = new FormData()
+
+      form.set("field", "Some field")
+
+      const encoder = new FormDataEncoder(form)
+      const view = await encoder.bytes()
+
+      assert.equal(`${view.byteLength}`, encoder.contentLength)
+    })
+
+    suite("errors", () => {
+      test.todo("throws Error when size of the form is unknown")
+    })
+  })
+
+  suite("stream()", () => {
+    test("returns ReadableStream", () => {
+      const form = new FormData()
+
+      form.set("field", "Some field")
+
+      const encoder = new FormDataEncoder(form)
+
+      assert.equal(encoder.stream() instanceof ReadableStream, true)
+    })
+
+    test("consumes multipart-encoded data", async () => {
+      const boundary = "test-boundary-string-123"
+      const fieldData = "Some field"
+      const expected = formDataFromString(`
+        --${boundary}
+        Content-Disposition: form-data; name="field"
+
+        ${fieldData}
+        --${boundary}--
+      `)
+
+      const form = new FormData()
+
+      form.set("field", fieldData)
+
+      const encoder = new FormDataEncoder(form, boundary)
+
+      const actual = await text(encoder)
+
+      assert.equal(actual, expected)
+    })
+  })
 })
 
 test("Throws TypeError when the first argument is not a FormData instance", () => {
