@@ -78,6 +78,7 @@ import {Readable} from "stream"
 import {FormDataEncoder} from "form-data-encoder"
 import {FormData} from "formdata-polyfill/esm-min.js"
 import {File} from "fetch-blob" // v3
+import fetch from "node-fetch"
 
 const form = new FormData()
 
@@ -142,7 +143,7 @@ import fetch from "node-fetch"
 
 // This approach may require much more RAM compared to the previous one, but it works too.
 async function toBlob(form) {
-  const encoder = new Encoder(form)
+  const encoder = new FormDataEncoder(form)
   const chunks = []
 
   for await (const chunk of encoder) {
@@ -178,6 +179,10 @@ import Blob from "fetch-blob"
 import fetch from "node-fetch"
 
 class BlobDataItem {
+  #encoder
+  #size
+  #type
+
   constructor(encoder) {
     this.#encoder = encoder
     this.#size = encoder.headers["Content-Length"]
@@ -222,13 +227,10 @@ await fetch("https://httpbin.org/post", options)
 6. In this example we will pull FormData content into the ReadableStream:
 
 ```js
- // This module is only necessary when you targeting Node.js or need web streams that implement Symbol.asyncIterator
-import {ReadableStream} from "web-streams-polyfill/ponyfill/es2018"
+import {ReadableStream} from "node:stream/web"
 
 import {FormDataEncoder} from "form-data-encoder"
 import {FormData} from "formdata-node"
-
-import fetch from "node-fetch"
 
 function toReadableStream(encoder) {
   const iterator = encoder.encode()
@@ -255,10 +257,11 @@ const encoder = new FormDataEncoder(form)
 const options = {
   method: "post",
   headers: encoder.headers,
+  duplex: "half",
   body: toReadableStream(encoder)
 }
 
-// Note that this example requires `fetch` to support Symbol.asyncIterator, which node-fetch lacks of (but will support eventually)
+// This example uses the built-in fetch in Node.js.
 await fetch("https://httpbin.org/post", options)
 ```
 
@@ -288,10 +291,6 @@ await fetch("https://httpbin.org/post", options)
 8. ...And for those client whose supporting form-data-encoder out of the box, the usage will be much, much more simpler:
 
 ```js
-import {FormData} from "formdata-node" // Or any other spec-compatible implementation
-
-import fetch from "node-fetch"
-
 const form = new FormData()
 
 form.set("field", "My hovercraft is full of eels")
@@ -301,7 +300,7 @@ const options = {
   body: form
 }
 
-// Note that node-fetch does NOT support form-data-encoder
+// This example uses the built-in FormData and fetch in Node.js.
 await fetch("https://httpbin.org/post", options)
 ```
 
