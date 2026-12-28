@@ -309,7 +309,7 @@ await fetch("https://httpbin.org/post", options)
 
 ### `class FormDataEncoder`
 
-##### `constructor(form[, boundary, options]) -> {FormDataEncoder}`
+##### `constructor(form[, boundary, options])`
 
   - **{FormDataLike}** form - FormData object to encode. This object must be a spec-compatible FormData implementation.
   - **{string}** [boundary] - An optional boundary string that will be used by the encoder. If there's no boundary string is present, FormDataEncoder will generate it automatically.
@@ -320,49 +320,49 @@ Creates a `multipart/form-data` encoder.
 
 #### Instance properties
 
-##### `boundary -> {string}`
+##### `boundary`
 
 Returns boundary string.
 
-##### `contentType -> {string}`
+##### `contentType`
 
 Returns Content-Type header.
 
-##### `contentLength -> {string}`
+##### `contentLength`
 
 Return Content-Length header.
 
-##### `headers -> {object}`
+##### `headers`
 
 Returns headers object with Content-Type and Content-Length header.
 
 #### Instance methods
 
-##### `values() -> {Generator<Uint8Array | FileLike, void, undefined>}`
+##### `values(): Generator<Uint8Array | FileLike, void, undefined>`
 
 Creates an iterator allowing to go through form-data parts (with metadata).
 This method **will not** read the files and **will not** split values big into smaller chunks.
 
-##### `encode() -> {AsyncGenerator<Uint8Array, void, undefined>}`
+##### `encode(): AsyncGenerator<Uint8Array, void, undefined>`
 
 Creates an async iterator allowing to perform the encoding by portions.
 This method reads through files and splits big values into smaller pieces (65536 bytes per each).
 
-##### `[Symbol.iterator]() -> {Generator<Uint8Array | FileLike, void, undefined>}`
+##### `[Symbol.iterator](): Generator<Uint8Array | FileLike, void, undefined>`
 
 An alias for `Encoder#values()` method.
 
-##### `[Symbol.asyncIterator]() -> {AsyncGenerator<Uint8Array, void, undefined>}`
+##### `[Symbol.asyncIterator](): AsyncGenerator<Uint8Array, void, undefined>`
 
 An alias for `Encoder#encode()` method.
 
-### `isFile(value) -> {boolean}`
+### `isFile(value): boolean`
 
 Check if a value is File-ish object.
 
   - **{unknown}** value - a value to test
 
-### `isFormData(value) -> {boolean}`
+### `isFormData(value): boolean`
 
 Check if a value is FormData-ish object.
 
