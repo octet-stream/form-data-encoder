@@ -422,8 +422,7 @@ export class FormDataEncoder {
     const decoder = new TextDecoderStream()
     const stream = this.stream()
 
-    // biome-ignore lint/suspicious/noExplicitAny: Try and fix type incompatibility later
-    return stream.pipeThrough(decoder as any)
+    return stream.pipeThrough(decoder)
   }
 
   /**
