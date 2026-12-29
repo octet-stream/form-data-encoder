@@ -1,3 +1,6 @@
+/*! Based on fetch-blob. MIT License. Jimmy Wärting <https://jimmy.warting.se/opensource> & David Frank */
+
+import type {FormDataBytes} from "../FormDataEncoder.ts"
 import type {FileLike} from "../types/FileLike.ts"
 import {isAsyncIterable} from "./isAsyncIterable.ts"
 import {isReadableStreamFallback} from "./isReadableStreamFallback.ts"
@@ -5,8 +8,8 @@ import {isReadableStreamFallback} from "./isReadableStreamFallback.ts"
 export const MAX_CHUNK_SIZE = 65536 // 64 KiB (same size chrome slice theirs blob into Uint8array's)
 
 export function* clonePart(
-  value: Uint8Array<ArrayBuffer>
-): Generator<Uint8Array<ArrayBuffer>, void> {
+  value: FormDataBytes
+): Generator<FormDataBytes, void, undefined> {
   if (value.byteLength <= MAX_CHUNK_SIZE) {
     yield value
 
@@ -27,10 +30,12 @@ export function* clonePart(
 /**
  * Reads from ReadableStream using its `reader`.
  * Useful if ReadableStream has no `Symbol.asyncIterator` exposed.
+ *
+ * @internal
  */
 export async function* readStream(
-  stream: ReadableStream<Uint8Array<ArrayBuffer>>
-): AsyncGenerator<Uint8Array<ArrayBuffer>, void, undefined> {
+  stream: ReadableStream<FormDataBytes>
+): AsyncGenerator<FormDataBytes, void, undefined> {
   const reader = stream.getReader()
 
   while (true) {
@@ -44,19 +49,29 @@ export async function* readStream(
   }
 }
 
+/**
+ * Iterates over given iterable source and normalizes chunks with `clonePart`
+ *
+ * @internal
+ */
 export async function* chunkStream(
-  stream: AsyncIterable<Uint8Array<ArrayBuffer>>
-): AsyncGenerator<Uint8Array<ArrayBuffer>, void> {
+  stream: AsyncIterable<FormDataBytes>
+): AsyncGenerator<FormDataBytes, void, undefined> {
   for await (const value of stream) {
     yield* clonePart(value)
   }
 }
 
+/**
+ * Turns ReadableStream into async iterable when the `Symbol.asyncIterable` is not implemented on given stream.
+ *
+ * @param source A `ReadableStream` to create async iterator for
+ *
+ * @internal
+ */
 export const getStreamIterator = (
-  source:
-    | ReadableStream<Uint8Array<ArrayBuffer>>
-    | AsyncIterable<Uint8Array<ArrayBuffer>>
-): AsyncIterable<Uint8Array<ArrayBuffer>> => {
+  source: ReadableStream<FormDataBytes> | AsyncIterable<FormDataBytes>
+): AsyncGenerator<FormDataBytes, void, undefined> => {
   if (isAsyncIterable(source)) {
     return chunkStream(source)
   }
@@ -71,10 +86,15 @@ export const getStreamIterator = (
   )
 }
 
+/**
+ * Creates an iterator allowing to go through form-data parts and consume their content
+ *
+ * @param parts multipart-encoded form-data parts from `FormDataEncoder` class
+ */
 export async function* consumeFormParts(
-  parts: IterableIterator<Uint8Array<ArrayBuffer> | FileLike>,
+  parts: IterableIterator<FormDataBytes | FileLike>,
   clone = false
-): AsyncGenerator<Uint8Array<ArrayBuffer>, void, undefined> {
+): AsyncGenerator<FormDataBytes, void, undefined> {
   for (const part of parts) {
     if (ArrayBuffer.isView(part)) {
       if (clone) {

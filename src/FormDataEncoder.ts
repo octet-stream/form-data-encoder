@@ -16,6 +16,8 @@ import {proxyHeaders} from "./utils/proxyHeaders.ts"
 
 export type FormDataEncoderPart = Uint8Array<ArrayBuffer> | FileLike
 
+export type FormDataBytes = Uint8Array<ArrayBuffer>
+
 export interface FormDataEncoderOptions {
   /**
    * When enabled, the encoder will emit additional per part headers, such as `Content-Length`.
@@ -40,7 +42,7 @@ const readonlyProp: PropertyDescriptor = {writable: false, configurable: false}
 export class FormDataEncoder {
   readonly #CRLF: string = "\r\n"
 
-  readonly #CRLF_BYTES: Uint8Array<ArrayBuffer>
+  readonly #CRLF_BYTES: FormDataBytes
 
   readonly #CRLF_BYTES_LENGTH: number
 
@@ -54,7 +56,7 @@ export class FormDataEncoder {
   /**
    * Returns form-data footer bytes
    */
-  readonly #footer: Uint8Array<ArrayBuffer>
+  readonly #footer: FormDataBytes
 
   /**
    * FormData instance
@@ -206,10 +208,7 @@ export class FormDataEncoder {
     })
   }
 
-  #getFieldHeader(
-    name: string,
-    value: FormDataEncoderPart
-  ): Uint8Array<ArrayBuffer> {
+  #getFieldHeader(name: string, value: FormDataEncoderPart): FormDataBytes {
     let header = ""
 
     header += `${this.#DASHES}${this.boundary}${this.#CRLF}`
@@ -265,7 +264,7 @@ export class FormDataEncoder {
    *
    * The callback **must** throw an error.
    */
-  async #readBytes(onSizeError: () => never): Promise<Uint8Array<ArrayBuffer>> {
+  async #readBytes(onSizeError: () => never): Promise<FormDataBytes> {
     if (!this.contentLength) {
       onSizeError()
     }
@@ -376,7 +375,7 @@ export class FormDataEncoder {
    * console.log(await response.json())
    * ```
    */
-  *values() {
+  *values(): IterableIterator<FormDataEncoderPart, void, undefined> {
     yield* this.parts()
   }
 
@@ -415,7 +414,7 @@ export class FormDataEncoder {
    * console.log(await response.json())
    * ```
    */
-  async *encode(): AsyncGenerator<Uint8Array, void, undefined> {
+  async *encode(): AsyncIterableIterator<FormDataBytes> {
     for (const part of this.parts()) {
       if (isFile(part)) {
         yield* getStreamIterator(part.stream())
@@ -462,7 +461,7 @@ export class FormDataEncoder {
     const decoder = new TextDecoder()
 
     let result = ""
-    for await (const chunk of consumeFormParts(this.values())) {
+    for await (const chunk of consumeFormParts(this.parts())) {
       result += decoder.decode(chunk, {stream: true})
     }
 
@@ -566,7 +565,7 @@ export class FormDataEncoder {
    * const reponse = await fetch("https://httpbin.org/post", params)
    * ```
    */
-  async bytes(): Promise<Uint8Array<ArrayBuffer>> {
+  async bytes(): Promise<FormDataBytes> {
     return this.#readBytes(() => {
       throw new Error(
         "Unable to create Uint8Array: The whole size of the form is unknown. Please, use .stream() method instead."
@@ -598,10 +597,10 @@ export class FormDataEncoder {
    * const reponse = await fetch("https://httpbin.org/post", params)
    * ```
    */
-  stream(): ReadableStream<Uint8Array<ArrayBuffer>> {
+  stream(): ReadableStream<FormDataBytes> {
     const iterator = consumeFormParts(this.parts(), true)
 
-    return new ReadableStream<Uint8Array<ArrayBuffer>>({
+    return new ReadableStream<FormDataBytes>({
       async pull(controller) {
         const result = await iterator.next()
 
@@ -621,18 +620,14 @@ export class FormDataEncoder {
   /**
    * Creates an iterator allowing to read through the encoder data using for...of loops
    */
-  [Symbol.iterator](): Generator<FormDataEncoderPart, void, undefined> {
+  [Symbol.iterator](): IterableIterator<FormDataEncoderPart> {
     return this.parts()
   }
 
   /**
    * Creates an **async** iterator allowing to read through the encoder data using for-await...of loops
    */
-  async *[Symbol.asyncIterator](): AsyncGenerator<
-    Uint8Array<ArrayBuffer>,
-    void,
-    undefined
-  > {
+  async *[Symbol.asyncIterator](): AsyncIterableIterator<FormDataBytes> {
     yield* getStreamIterator(this.stream())
   }
 }

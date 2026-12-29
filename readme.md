@@ -278,7 +278,7 @@ Returns a headers object with Content-Type and, when known, Content-Length.
 
 #### Instance methods
 
-##### `parts(): Generator<Uint8Array<ArrayBuffer> | FileLike, void, undefined>`
+##### `parts(): IterableIterator<FormDataEncoderPart, void, undefined>`
 
 Creates an iterator over form-data parts, including their metadata.
 This method **will not** read files or split large values into smaller chunks.
@@ -287,13 +287,13 @@ This method **will not** read files or split large values into smaller chunks.
 
 Returns a [`ReadableStream`](https://developer.mozilla.org/en-US/docs/Web/API/ReadableStream) which upon reading returns the data contained within the multipart-encoded form-data.
 
-##### `[Symbol.iterator](): Generator<Uint8Array | FileLike, void, undefined>`
+##### `[Symbol.iterator](): IterableIterator<FormDataEncoderPart>`
 
 An alias for the `parts()` method.
 
-##### `[Symbol.asyncIterator](): AsyncGenerator<Uint8Array, void, undefined>`
+##### `[Symbol.asyncIterator](): AsyncIterableIterator<Uint8Array<ArrayBuffer>, void, undefined>`
 
-An alias for the `encode()` method.
+Iterates over the encoded bytes from `stream()`.
 
 ### `isFile(value): boolean`
 
