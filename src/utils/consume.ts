@@ -83,6 +83,7 @@ export async function* consumeFormParts(
         yield part
       }
     } else {
+      // @ts-expect-error Fix types later
       yield* getStreamIterator(part.stream())
     }
   }
