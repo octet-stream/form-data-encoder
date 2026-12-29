@@ -4,9 +4,9 @@ import {isReadableStreamFallback} from "./isReadableStreamFallback.ts"
 
 export const MAX_CHUNK_SIZE = 65536 // 64 KiB (same size chrome slice theirs blob into Uint8array's)
 
-export async function* clonePart(
+export function* clonePart(
   value: Uint8Array<ArrayBuffer>
-): AsyncGenerator<Uint8Array<ArrayBuffer>, void> {
+): Generator<Uint8Array<ArrayBuffer>, void> {
   if (value.byteLength <= MAX_CHUNK_SIZE) {
     yield value
 
@@ -83,7 +83,6 @@ export async function* consumeFormParts(
         yield part
       }
     } else {
-      // @ts-expect-error Fix types later
       yield* getStreamIterator(part.stream())
     }
   }

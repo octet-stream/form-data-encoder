@@ -1,3 +1,7 @@
+/** biome-ignore-all lint/suspicious/noExplicitAny: Disabled to loosen FileLike type */
+export type FileLikeStreamResult =
+  ReadableStream<Uint8Array<any>> | AsyncIterable<Uint8Array<any>>
+
 export interface FileLike {
   /**
    * Name of the file referenced by the File object.
@@ -22,9 +26,7 @@ export interface FileLike {
   /**
    * Returns a [`ReadableStream`](https://developer.mozilla.org/en-US/docs/Web/API/ReadableStream) which upon reading returns the data contained within the [`File`](https://developer.mozilla.org/en-US/docs/Web/API/File).
    */
-  stream():
-    | ReadableStream<Uint8Array<ArrayBuffer> | Uint8Array>
-    | AsyncIterable<Uint8Array<ArrayBuffer> | Uint8Array>
+  stream(): FileLikeStreamResult
 
   readonly [Symbol.toStringTag]?: string
 }

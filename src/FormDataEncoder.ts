@@ -1,10 +1,12 @@
 import type {FileLike} from "./FileLike.ts"
-import type {FormDataLike} from "./FormDataLike.ts"
-import {chunk} from "./utils/chunk.ts"
-import {consumeFormParts} from "./utils/consume.ts"
+import type {FormDataEntryValue, FormDataLike} from "./FormDataLike.ts"
+import {
+  clonePart,
+  consumeFormParts,
+  getStreamIterator
+} from "./utils/consume.ts"
 import {createBoundary} from "./utils/createBoundary.ts"
 import {escapeName} from "./utils/escapeName.ts"
-import {getStreamIterator} from "./utils/getStreamIterator.ts"
 import type {FormDataEncoderHeaders, RawHeaders} from "./utils/Headers.ts"
 import {isFile} from "./utils/isFile.ts"
 import {isFormData} from "./utils/isFormData.ts"
@@ -12,7 +14,7 @@ import {isPlainObject} from "./utils/isPlainObject.ts"
 import {normalizeValue} from "./utils/normalizeValue.ts"
 import {proxyHeaders} from "./utils/proxyHeaders.ts"
 
-type FormDataEntryValue = string | FileLike
+export type FormDataEncoderPart = Uint8Array<ArrayBuffer> | FileLike
 
 export interface FormDataEncoderOptions {
   /**
@@ -206,7 +208,7 @@ export class FormDataEncoder {
 
   #getFieldHeader(
     name: string,
-    value: FileLike | Uint8Array<ArrayBuffer>
+    value: FormDataEncoderPart
   ): Uint8Array<ArrayBuffer> {
     let header = ""
 
@@ -318,7 +320,7 @@ export class FormDataEncoder {
    * ```
    */
   // TODO: Deprecate and rename to `parts()`
-  *values(): Generator<Uint8Array<ArrayBuffer> | FileLike, void, undefined> {
+  *parts(): Generator<FormDataEncoderPart, void, undefined> {
     for (const [name, raw] of this.#form) {
       const value = isFile(raw)
         ? raw
@@ -335,8 +337,54 @@ export class FormDataEncoder {
   }
 
   /**
+   * Creates an iterator allowing to go through form-data parts (with metadata).
+   * This method **will not** read the files and **will not** split values big into smaller chunks.
+   *
+   * Using this method, you can convert form-data content into Blob:
+   *
+   * @deprecated Use `parts()` method instead
+   *
+   * @example
+   *
+   * ```ts
+   * import {Readable} from "stream"
+   *
+   * import {FormDataEncoder} from "form-data-encoder"
+   *
+   * import {FormData} from "formdata-polyfill/esm-min.js"
+   * import {fileFrom} from "fetch-blob/form.js"
+   * import {File} from "fetch-blob/file.js"
+   * import {Blob} from "fetch-blob"
+   *
+   * import fetch from "node-fetch"
+   *
+   * const form = new FormData()
+   *
+   * form.set("field", "Just a random string")
+   * form.set("file", new File(["Using files is class amazing"]))
+   * form.set("fileFromPath", await fileFrom("path/to/a/file.txt"))
+   *
+   * const encoder = new FormDataEncoder(form)
+   *
+   * const options = {
+   *   method: "post",
+   *   body: new Blob(encoder, {type: encoder.contentType})
+   * }
+   *
+   * const response = await fetch("https://httpbin.org/post", options)
+   *
+   * console.log(await response.json())
+   * ```
+   */
+  *values() {
+    yield* this.parts()
+  }
+
+  /**
    * Creates an async iterator allowing to perform the encoding by portions.
    * This method reads through files and splits big values into smaller pieces (65536 bytes per each).
+   *
+   * @deprecated Use `stream()` method to read multipart-encoded form data via `ReadableStream` instead.
    *
    * @example
    *
@@ -367,19 +415,42 @@ export class FormDataEncoder {
    * console.log(await response.json())
    * ```
    */
-  // TODO: Deprecate this method and suggest .stream as an alternative
   async *encode(): AsyncGenerator<Uint8Array, void, undefined> {
-    for (const part of this.values()) {
+    for (const part of this.parts()) {
       if (isFile(part)) {
         yield* getStreamIterator(part.stream())
       } else {
-        yield* chunk(part)
+        yield* clonePart(part)
       }
     }
   }
 
   /**
    * Returns a [`Promise`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) that resolves with a string containing the contents of the multipart-encoded form-data, interpreted as UTF-8.
+   *
+   * @throws if the FormData content does not have known length. Use stream method if you send such data.
+   *
+   * @example
+   *
+   * ```ts
+   * import {FormDataEncoder} from "form-data-encoder"
+   *
+   * const form = new FormData()
+   *
+   * form.set("field", "My hovercraft is full of eels")
+   *
+   * const encoder = new FormDataEncoder(form)
+   *
+   * const params = {
+   *   method: "post",
+   *   headers: encoder.headers,
+   *
+   *   // Remember: This method will read the entire FormData contents into the memory
+   *   body: await encoder.arrayBuffer()
+   * }
+   *
+   * const reponse = await fetch("https://httpbin.org/post", params)
+   * ```
    */
   async text(): Promise<string> {
     if (!this.contentLength) {
@@ -411,11 +482,17 @@ export class FormDataEncoder {
    *
    * const form = new FormData()
    *
-   * form.set("greeting", "Hello, World!")
+   * form.set("field", "My hovercraft is full of eels")
    *
    * const encoder = new FormDataEncoder(form)
    *
-   * const text = (await Array.fromAsync(encoder.textStream())).join("")
+   * const params = {
+   *   method: "post",
+   *   headers: encoder.headers,
+   *   body: encoder.textStream()
+   * }
+   *
+   * const reponse = await fetch("https://httpbin.org/post", params)
    * ```
    */
   textStream(): ReadableStream<string> {
@@ -427,6 +504,30 @@ export class FormDataEncoder {
 
   /**
    * Returns a [`Promise`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) that resolves with the contents of the muiltipart-encoded form-data as binary data contained in an [`ArrayBuffer`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ArrayBuffer).
+   *
+   * @throws if the FormData content does not have known length. Use stream method if you send such data.
+   *
+   * @example
+   *
+   * ```ts
+   * import {FormDataEncoder} from "form-data-encoder"
+   *
+   * const form = new FormData()
+   *
+   * form.set("field", "My hovercraft is full of eels")
+   *
+   * const encoder = new FormDataEncoder(form)
+   *
+   * const params = {
+   *   method: "post",
+   *   headers: encoder.headers,
+   *
+   *   // Remember: This method will read the entire FormData contents into the memory
+   *   body: await encoder.arrayBuffer()
+   * }
+   *
+   * const reponse = await fetch("https://httpbin.org/post", params)
+   * ```
    */
   async arrayBuffer(): Promise<ArrayBuffer> {
     const view = await this.#readBytes(() => {
@@ -440,6 +541,30 @@ export class FormDataEncoder {
 
   /**
    * Returns a [`Promise`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) that resolves with the contents of the muiltipart-encoded form-data as binary data contained in an [`Uint8Array`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array).
+   *
+   * @throws if the FormData content does not have known length. Use stream method if you send such data.
+   *
+   * @example
+   *
+   * ```ts
+   * import {FormDataEncoder} from "form-data-encoder"
+   *
+   * const form = new FormData()
+   *
+   * form.set("field", "My hovercraft is full of eels")
+   *
+   * const encoder = new FormDataEncoder(form)
+   *
+   * const params = {
+   *   method: "post",
+   *   headers: encoder.headers,
+   *
+   *   // Remember: This method will read the entire FormData contents into the memory
+   *   body: await encoder.bytes()
+   * }
+   *
+   * const reponse = await fetch("https://httpbin.org/post", params)
+   * ```
    */
   async bytes(): Promise<Uint8Array<ArrayBuffer>> {
     return this.#readBytes(() => {
@@ -451,9 +576,30 @@ export class FormDataEncoder {
 
   /**
    * Returns a [`ReadableStream`](https://developer.mozilla.org/en-US/docs/Web/API/ReadableStream) which upon reading returns the data contained within the multipart-encoded form-data.
+   *
+   * @example
+   *
+   * ```ts
+   * import {FormDataEncoder} from "form-data-encoder"
+   *
+   * const form = new FormData()
+   *
+   * form.set("field", "My hovercraft is full of eels")
+   *
+   * const encoder = new FormDataEncoder(form)
+   *
+   * const params = {
+   *   method: "post",
+   *   headers: encoder.headers,
+   *   duplex: "half",
+   *   body: encoder.stream()
+   * }
+   *
+   * const reponse = await fetch("https://httpbin.org/post", params)
+   * ```
    */
   stream(): ReadableStream<Uint8Array<ArrayBuffer>> {
-    const iterator = consumeFormParts(this.values(), true)
+    const iterator = consumeFormParts(this.parts(), true)
 
     return new ReadableStream<Uint8Array<ArrayBuffer>>({
       async pull(controller) {
@@ -475,20 +621,18 @@ export class FormDataEncoder {
   /**
    * Creates an iterator allowing to read through the encoder data using for...of loops
    */
-  // TODO: Deprecate this method
-  [Symbol.iterator](): Generator<
-    Uint8Array<ArrayBuffer> | FileLike,
-    void,
-    undefined
-  > {
-    return this.values()
+  [Symbol.iterator](): Generator<FormDataEncoderPart, void, undefined> {
+    return this.parts()
   }
 
   /**
    * Creates an **async** iterator allowing to read through the encoder data using for-await...of loops
    */
-  [Symbol.asyncIterator](): AsyncGenerator<Uint8Array, void, undefined> {
-    // TODO: Use `.stream()` instead
-    return this.encode()
+  async *[Symbol.asyncIterator](): AsyncGenerator<
+    Uint8Array<ArrayBuffer>,
+    void,
+    undefined
+  > {
+    yield* getStreamIterator(this.stream())
   }
 }
