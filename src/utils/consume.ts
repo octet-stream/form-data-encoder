@@ -1,4 +1,4 @@
-import type {FileLike} from "../FileLike.ts"
+import type {FileLike} from "../types/FileLike.ts"
 import {isAsyncIterable} from "./isAsyncIterable.ts"
 import {isReadableStreamFallback} from "./isReadableStreamFallback.ts"
 

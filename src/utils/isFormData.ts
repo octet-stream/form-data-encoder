@@ -1,4 +1,4 @@
-import type {FormDataLike} from "../FormDataLike.ts"
+import type {FormDataLike} from "../types/FormDataLike.ts"
 import {isFunction} from "./isFunction.ts"
 
 /**

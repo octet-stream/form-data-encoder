@@ -3,7 +3,7 @@ import {suite, test} from "node:test"
 
 import {FormData} from "formdata-node"
 
-import type {FormDataEntryValue, FormDataLike} from "#lib/FormDataLike.ts"
+import type {FormDataEntryValue, FormDataLike} from "#lib/types/FormDataLike.ts"
 import {isFormData} from "#lib/utils/isFormData.ts"
 
 suite("FormData checks", () => {

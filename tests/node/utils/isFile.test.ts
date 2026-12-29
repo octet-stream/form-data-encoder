@@ -3,7 +3,7 @@ import {suite, test} from "node:test"
 
 import {Blob, File} from "formdata-node"
 
-import type {FileLike} from "#lib/FileLike.ts"
+import type {FileLike} from "#lib/types/FileLike.ts"
 import {isFile} from "#lib/utils/isFile.ts"
 
 suite("File checks", () => {

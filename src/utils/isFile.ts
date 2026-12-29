@@ -1,4 +1,4 @@
-import type {FileLike} from "../FileLike.ts"
+import type {FileLike} from "../types/FileLike.ts"
 
 import {isFunction} from "./isFunction.ts"
 

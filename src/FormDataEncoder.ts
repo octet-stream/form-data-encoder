@@ -1,5 +1,5 @@
-import type {FileLike} from "./FileLike.ts"
-import type {FormDataEntryValue, FormDataLike} from "./FormDataLike.ts"
+import type {FileLike} from "./types/FileLike.ts"
+import type {FormDataEntryValue, FormDataLike} from "./types/FormDataLike.ts"
 import {
   clonePart,
   consumeFormParts,

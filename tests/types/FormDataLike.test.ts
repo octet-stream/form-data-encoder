@@ -5,7 +5,7 @@ import {FormData as NodeFetchFormData} from "node-fetch"
 import {expectType} from "ts-expect"
 import {FormData as UndiciFormData} from "undici"
 
-import type {FormDataLike} from "#lib/FormDataLike.ts"
+import type {FormDataLike} from "#lib/types/FormDataLike.ts"
 
 suite("Types for FormData-like objects", () => {
   test("FormData is assignable to FormDataLike", () => {

@@ -5,7 +5,7 @@ import {File as FormDataNodeFile} from "formdata-node"
 import {File as NodeFetchFile} from "node-fetch"
 import {expectType} from "ts-expect"
 
-import type {FileLike} from "#lib/FileLike.ts"
+import type {FileLike} from "#lib/types/FileLike.ts"
 
 suite("Types for File-like objects", () => {
   test("File is assignable to FileLike", () => {
