@@ -26,6 +26,7 @@ jobs:
       - name: Setup pnpm and Node.js
         uses: pnpm/setup@v1
         with:
+<<<<<<< HEAD
           runtime: node@24
           cache: true
 
@@ -34,6 +35,39 @@ jobs:
         uses: changesets/action@v2
         with:
           github-token: ${{secrets.GITHUB_TOKEN}}
+=======
+          node-version: 24
+
+      - name: Setup pnpm
+        id: pnpm-install
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Get pnpm store directory
+        id: pnpm-cache
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
+
+      - uses: actions/cache@v4
+        name: Setup pnpm cache
+        with:
+          path: ${{steps.pnpm-cache.outputs.STORE_PATH}}
+          key: ${{runner.os}}-pnpm-store-${{hashFiles('**/pnpm-lock.yaml')}}
+          restore-keys: |
+            ${{runner.os}}-pnpm-store-
+
+      - name: Install dependencies
+        run: pnpm i --frozen-lockfile
+
+      - name: Create a Pull Request for a new release
+        id: changesets
+        env:
+          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+        uses: changesets/action@v2
+        with:
+>>>>>>> main
           pr-title: Next release
           commit-message: Bump version
           publish-script: pnpm run release

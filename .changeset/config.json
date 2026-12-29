@@ -3,7 +3,7 @@
   "access": "public",
   "baseBranch": "main",
   "commit": false,
-  "stagedPublishing": true,
+  "format": false,
   "changelog": [
     "@changesets/changelog-github",
 
