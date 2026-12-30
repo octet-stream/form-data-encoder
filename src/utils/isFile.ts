@@ -14,16 +14,15 @@ import {isFunction} from "./isFunction.ts"
  * This function will return `true` for FileAPI compatible `File` objects:
  *
  * ```ts
- * import {createReadStream} from "node:fs"
- *
  * import {isFile} from "form-data-encoder"
  *
  * isFile(new File(["Content"], "file.txt")) // -> true
  * ```
  *
- * However, if you pass a Node.ts `Buffer`, or `Blob`, or `ReadStream`, it will return `false`:
+ * However, if you pass a Node.js `Buffer`, or `Blob`, or `ReadStream`, it will return `false`:
  *
  * ```js
+ * import {createReadStream} from "node:fs"
  * import {isFile} from "form-data-encoder"
  *
  * isFile(Buffer.from("Content")) // -> false

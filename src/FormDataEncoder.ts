@@ -1,10 +1,6 @@
 import type {FileLike} from "./types/FileLike.ts"
 import type {FormDataEntryValue, FormDataLike} from "./types/FormDataLike.ts"
-import {
-  clonePart,
-  consumeFormParts,
-  getStreamIterator
-} from "./utils/consume.ts"
+import {consumeFormParts, getStreamIterator} from "./utils/consume.ts"
 import {createBoundary} from "./utils/createBoundary.ts"
 import {escapeName} from "./utils/escapeName.ts"
 import type {FormDataEncoderHeaders, RawHeaders} from "./utils/Headers.ts"
@@ -37,7 +33,7 @@ const readonlyProp: PropertyDescriptor = {writable: false, configurable: false}
 
 /**
  * Implements [`multipart/form-data` encoding algorithm](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#multipart/form-data-encoding-algorithm),
- * allowing to add support for spec-comliant [`FormData`](https://developer.mozilla.org/en-US/docs/Web/API/FormData) to an HTTP client.
+ * allowing to add support for spec-compliant [`FormData`](https://developer.mozilla.org/en-US/docs/Web/API/FormData) to an HTTP client.
  */
 export class FormDataEncoder {
   readonly #CRLF: string = "\r\n"
@@ -94,30 +90,21 @@ export class FormDataEncoder {
    * @param form FormData object to encode. This object must be a spec-compatible FormData implementation.
    *
    * @example
-   *
    * ```js
-   * import {Readable} from "stream"
-   *
-   * import {FormData, File, fileFromPath} from "formdata-node"
    * import {FormDataEncoder} from "form-data-encoder"
    *
-   * import fetch from "node-fetch"
-   *
    * const form = new FormData()
-   *
    * form.set("field", "Just a random string")
-   * form.set("file", new File(["Using files is class amazing"], "file.txt"))
-   * form.set("fileFromPath", await fileFromPath("path/to/a/file.txt"))
+   * form.set("file", new Blob(["File content"]), "file.txt")
    *
    * const encoder = new FormDataEncoder(form)
    *
-   * const options = {
-   *   method: "post",
+   * const response = await fetch("https://httpbin.org/post", {
+   *   method: "POST",
    *   headers: encoder.headers,
-   *   body: Readable.from(encoder)
-   * }
-   *
-   * const response = await fetch("https://httpbin.org/post", options)
+   *   duplex: "half",
+   *   body: encoder.stream()
+   * })
    *
    * console.log(await response.json())
    * ```
@@ -258,9 +245,9 @@ export class FormDataEncoder {
   }
 
   /**
-   * Reads muiltipart-encoded data from the form and returns Uint8Array
+   * Reads multipart-encoded data from the form and returns Uint8Array
    *
-   * Takes `onSideError` callback that will be called if the form has no known `content-length`.
+   * Takes `onSizeError` callback that will be called if the form has no known `content-length`.
    *
    * The callback **must** throw an error.
    */
@@ -272,7 +259,7 @@ export class FormDataEncoder {
     const view = new Uint8Array(Number(this.contentLength))
 
     let offset = 0
-    for await (const chunk of consumeFormParts(this.values())) {
+    for await (const chunk of consumeFormParts(this.parts())) {
       view.set(chunk, offset)
       offset += chunk.length
     }
@@ -288,29 +275,19 @@ export class FormDataEncoder {
    *
    * @example
    *
-   * ```ts
-   * import {Readable} from "stream"
-   *
+   * ```js
    * import {FormDataEncoder} from "form-data-encoder"
-   *
-   * import {FormData} from "formdata-polyfill/esm-min.js"
-   * import {fileFrom} from "fetch-blob/form.js"
-   * import {File} from "fetch-blob/file.js"
-   * import {Blob} from "fetch-blob"
-   *
-   * import fetch from "node-fetch"
    *
    * const form = new FormData()
    *
-   * form.set("field", "Just a random string")
-   * form.set("file", new File(["Using files is class amazing"]))
-   * form.set("fileFromPath", await fileFrom("path/to/a/file.txt"))
+   * form.set("field", "Hello")
    *
    * const encoder = new FormDataEncoder(form)
    *
    * const options = {
    *   method: "post",
-   *   body: new Blob(encoder, {type: encoder.contentType})
+   *   headers: encoder.headers,
+   *   body: new Blob(Array.from(encoder.parts()), {types: encoder.headers})
    * }
    *
    * const response = await fetch("https://httpbin.org/post", options)
@@ -318,8 +295,7 @@ export class FormDataEncoder {
    * console.log(await response.json())
    * ```
    */
-  // TODO: Deprecate and rename to `parts()`
-  *parts(): Generator<FormDataEncoderPart, void, undefined> {
+  *parts(): IterableIterator<FormDataEncoderPart> {
     for (const [name, raw] of this.#form) {
       const value = isFile(raw)
         ? raw
@@ -345,29 +321,19 @@ export class FormDataEncoder {
    *
    * @example
    *
-   * ```ts
-   * import {Readable} from "stream"
-   *
+   * ```js
    * import {FormDataEncoder} from "form-data-encoder"
-   *
-   * import {FormData} from "formdata-polyfill/esm-min.js"
-   * import {fileFrom} from "fetch-blob/form.js"
-   * import {File} from "fetch-blob/file.js"
-   * import {Blob} from "fetch-blob"
-   *
-   * import fetch from "node-fetch"
    *
    * const form = new FormData()
    *
-   * form.set("field", "Just a random string")
-   * form.set("file", new File(["Using files is class amazing"]))
-   * form.set("fileFromPath", await fileFrom("path/to/a/file.txt"))
+   * form.set("field", "Hello")
    *
    * const encoder = new FormDataEncoder(form)
    *
    * const options = {
    *   method: "post",
-   *   body: new Blob(encoder, {type: encoder.contentType})
+   *   headers: encoder.headers,
+   *   body: new Blob(Array.from(encoder.values()), {types: encoder.headers})
    * }
    *
    * const response = await fetch("https://httpbin.org/post", options)
@@ -375,7 +341,7 @@ export class FormDataEncoder {
    * console.log(await response.json())
    * ```
    */
-  *values(): IterableIterator<FormDataEncoderPart, void, undefined> {
+  *values(): IterableIterator<FormDataEncoderPart> {
     yield* this.parts()
   }
 
@@ -406,7 +372,8 @@ export class FormDataEncoder {
    * const options = {
    *   method: "post",
    *   headers: encoder.headers,
-   *   body: Readable.from(encoder.encode()) // or Readable.from(encoder)
+   *   duplex: "half",
+   *   body: ReadableStream.from(encoder.encode())
    * }
    *
    * const response = await fetch("https://httpbin.org/post", options)
@@ -415,13 +382,7 @@ export class FormDataEncoder {
    * ```
    */
   async *encode(): AsyncIterableIterator<FormDataBytes> {
-    for (const part of this.parts()) {
-      if (isFile(part)) {
-        yield* getStreamIterator(part.stream())
-      } else {
-        yield* clonePart(part)
-      }
-    }
+    yield* getStreamIterator(this.stream())
   }
 
   /**
@@ -445,10 +406,12 @@ export class FormDataEncoder {
    *   headers: encoder.headers,
    *
    *   // Remember: This method will read the entire FormData contents into the memory
-   *   body: await encoder.arrayBuffer()
+   *   body: await encoder.text()
    * }
    *
-   * const reponse = await fetch("https://httpbin.org/post", params)
+   * const response = await fetch("https://httpbin.org/post", params)
+   *
+   * console.log(await response.json())
    * ```
    */
   async text(): Promise<string> {
@@ -475,23 +438,26 @@ export class FormDataEncoder {
    * It is equivalent to piping `encoder.stream()` through a [`TextDecoderStream`](https://developer.mozilla.org/en-US/docs/Web/API/TextDecoderStream/TextDecoderStream) set up with `UTF-8`.
    *
    * @example
-   *
-   * ```ts
+   * ```js
    * import {FormDataEncoder} from "form-data-encoder"
    *
    * const form = new FormData()
    *
-   * form.set("field", "My hovercraft is full of eels")
+   * form.set("field", "Hello")
    *
    * const encoder = new FormDataEncoder(form)
+   *
+   * const parts = await Array.fromAsync(encoder.textStream())
    *
    * const params = {
    *   method: "post",
    *   headers: encoder.headers,
-   *   body: encoder.textStream()
+   *   body: parts.join("")
    * }
    *
-   * const reponse = await fetch("https://httpbin.org/post", params)
+   * const response = await fetch("https://httpbin.org/post", params)
+   *
+   * console.log(await response.json())
    * ```
    */
   textStream(): ReadableStream<string> {
@@ -502,7 +468,7 @@ export class FormDataEncoder {
   }
 
   /**
-   * Returns a [`Promise`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) that resolves with the contents of the muiltipart-encoded form-data as binary data contained in an [`ArrayBuffer`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ArrayBuffer).
+   * Returns a [`Promise`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) that resolves with the contents of the multipart-encoded form-data as binary data contained in an [`ArrayBuffer`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/ArrayBuffer).
    *
    * @throws if the FormData content does not have known length. Use stream method if you send such data.
    *
@@ -525,7 +491,9 @@ export class FormDataEncoder {
    *   body: await encoder.arrayBuffer()
    * }
    *
-   * const reponse = await fetch("https://httpbin.org/post", params)
+   * const response = await fetch("https://httpbin.org/post", params)
+   *
+   * console.log(await response.json())
    * ```
    */
   async arrayBuffer(): Promise<ArrayBuffer> {
@@ -539,7 +507,7 @@ export class FormDataEncoder {
   }
 
   /**
-   * Returns a [`Promise`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) that resolves with the contents of the muiltipart-encoded form-data as binary data contained in an [`Uint8Array`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array).
+   * Returns a [`Promise`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise) that resolves with the contents of the multipart-encoded form-data as binary data contained in an [`Uint8Array`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array).
    *
    * @throws if the FormData content does not have known length. Use stream method if you send such data.
    *
@@ -562,7 +530,9 @@ export class FormDataEncoder {
    *   body: await encoder.bytes()
    * }
    *
-   * const reponse = await fetch("https://httpbin.org/post", params)
+   * const response = await fetch("https://httpbin.org/post", params)
+   *
+   * console.log(await response.json())
    * ```
    */
   async bytes(): Promise<FormDataBytes> {
@@ -594,7 +564,9 @@ export class FormDataEncoder {
    *   body: encoder.stream()
    * }
    *
-   * const reponse = await fetch("https://httpbin.org/post", params)
+   * const response = await fetch("https://httpbin.org/post", params)
+   *
+   * console.log(await response.json())
    * ```
    */
   stream(): ReadableStream<FormDataBytes> {

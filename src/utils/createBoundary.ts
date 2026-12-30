@@ -9,11 +9,6 @@ const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
  *
  * @api private
  *
- * ```js
- * import createBoundary from "./util/createBoundary"
- *
- * createBoundary() // -> n2vw38xdagaq6lrv
- * ```
  */
 export function createBoundary(): string {
   let size = 16

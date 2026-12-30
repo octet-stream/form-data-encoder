@@ -19,12 +19,6 @@ You can install this package using npm:
 npm install form-data-encoder
 ```
 
-Or with Yarn:
-
-```sh
-yarn add form-data-encoder
-```
-
 Or with pnpm:
 
 ```sh
@@ -33,7 +27,7 @@ pnpm add form-data-encoder
 
 ## Usage
 
-1. The simpliest example is sending data via fetch.
+1. The simplest example is sending data via fetch.
 Create a `FormDataEncoder` instance with the `FormData` you want to encode,
 then pass `stream()` method's result as body to `fetch`,
 along with headers supplied by the instance:
@@ -52,15 +46,14 @@ const options = {
   method: "post",
 
   // Set the request headers provided by the encoder.
-  // The `headers` property has `Content-Type` and `Content-Length` headers.
+  // The headers include Content-Type and, when known, Content-Length.
   headers: encoder.headers,
 
   // This option must be set when sending ReadableStream body. See: https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch#streaming_the_request_body
   duplex: "half",
 
   // Create a Readable stream from the encoder.
-  // You can omit `Readable.from` for HTTP clients that support async iterables as request bodies.
-  // The encoder yields chunks of multipart/form-data as node-fetch consumes the stream.
+  // The encoder yields multipart bytes as fetch consumes the stream.
   body: encoder.stream()
 }
 
@@ -69,13 +62,14 @@ const response = await fetch("https://httpbin.org/post", options)
 console.log(await response.json())
 ```
 
-2. The encoder supports different spec-compatible FormData implementations. Here it is with [`formdata-node`](https://github.com/octet-stream/form-data):
+2. The encoder supports different spec-compatible FormData implementations.
+Here it is with [`formdata-node`](https://github.com/octet-stream/form-data):
 
 ```js
 import {Readable} from "stream"
 
 import {FormDataEncoder} from "form-data-encoder"
-import {FormData} from "formdata-node"
+import {File, FormData} from "formdata-node"
 
 const form = new FormData()
 
@@ -88,6 +82,8 @@ const options = {
   method: "post",
   headers: encoder.headers,
 
+  // In this example I'm going to utilize the `bytes()` method to pass the data as Uint8Array to fetch.
+  // It is not required for any FormData implementation, it's just another way to send the data.
   // Note that unlike the `stream()` method, this one will read the whole form-data content into the memory *before* the body is sent.
   body: await encoder.bytes()
 }
@@ -95,32 +91,21 @@ const options = {
 await fetch("https://httpbin.org/post", options)
 ```
 
-3. The encoder supports both `Symbol.asyncIterator` and `Symbol.iterator`. For example, you can convert FormData content into a `Blob` like this:
+3. You can create a Blob from `parts()` output. This method yields multipart-encoded form data parts:
 
 ```js
-import {Readable} from "stream"
-
-import {FormDataEncoder} from "form-data-encoder"
-import {fileFromPath} from "formdata-node/file-from-path"
+import {FormDataEncoder, isFile} from "form-data-encoder"
 
 const form = new FormData()
 
-form.set("field", "Just a random string")
-form.set("file", new File(["Using files is class amazing"], "file.txt"))
-form.set("fileFromPath", await fileFromPath("path/to/a/file.txt"))
+form.set("file", new Blob(["File content"]), "file.txt")
 
-// Note 1: When using a native Blob or fetch-blob@2, you may need to provide a boundary string for your FormDataEncoder instance
-// because Blob lowercases the `type` option and the default boundary may contain both lowercase and uppercase letters. A string from Math.random() should be enough:
-// const encoder = new FormDataEncoder(form, String(Math.random()))
 const encoder = new FormDataEncoder(form)
 
 const options = {
   method: "post",
-
-  // Note 2: With fetch-blob@2, you may need to convert the encoder's parts to an array first:
-  // new Blob([...encoder], {type: encoder.contentType})
-  // Under the hood, `Symbol.iterator` calls the `parts()` method, and you can use it directly if you need.
-  body: new Blob(encoder, {type: encoder.contentType})
+  headers: encoder.headers,
+  body: new Blob(Array.from(encoder.parts()), {types: encoder.headers})
 }
 
 const response = await fetch("https://httpbin.org/post", options)
@@ -128,101 +113,7 @@ const response = await fetch("https://httpbin.org/post", options)
 console.log(await response.json())
 ```
 
-4. Here's how to convert FormData to a Blob using an async iterator:
-
-```js
-import {FormData} from "formdata-polyfill/esm-min.js"
-import {FormDataEncoder} from "form-data-encoder"
-import {blobFrom} from "fetch-blob/from.js"
-
-import Blob from "fetch-blob"
-import fetch from "node-fetch"
-
-// This approach may require much more RAM than the previous one.
-async function toBlob(form) {
-  const encoder = new FormDataEncoder(form)
-  const chunks = []
-
-  // This will call `Symbol.asyncIterator` method available on every `FormDataEncoder` instance
-  for await (const chunk of encoder) {
-    chunks.push(chunk)
-  }
-
-  return new Blob(chunks, {type: encoder.contentType})
-}
-
-const form = new FormData()
-
-form.set("name", "John Doe")
-form.set("avatar", await blobFrom("path/to/an/avatar.png"), "avatar.png")
-
-const options = {
-  method: "post",
-  body: await toBlob(form)
-}
-
-await fetch("https://httpbin.org/post", options)
-```
-
-5. Another way to convert FormData parts to a Blob using `form-data-encoder` is to create a Blob-like class:
-
-```js
-import {Readable} from "stream"
-
-import {FormDataEncoder} from "form-data-encoder"
-import {FormData} from "formdata-polyfill/esm-min.js"
-import {blobFrom} from "fetch-blob/from.js"
-
-import Blob from "fetch-blob"
-import fetch from "node-fetch"
-
-class BlobDataItem {
-  #encoder
-  #size
-  #type
-
-  constructor(encoder) {
-    this.#encoder = encoder
-    this.#size = encoder.headers["Content-Length"]
-    this.#type = encoder.headers["Content-Type"]
-  }
-
-  get type() {
-    return this.#type
-  }
-
-  get size() {
-    return this.#size
-  }
-
-  stream() {
-    return Readable.from(this.#encoder)
-  }
-
-  get [Symbol.toStringTag]() {
-    return "Blob"
-  }
-}
-
-const form = new FormData()
-
-form.set("name", "John Doe")
-form.set("avatar", await blobFrom("path/to/an/avatar.png"), "avatar.png")
-
-const encoder = new FormDataEncoder(form)
-
-// Note that node-fetch@2 performs stricter checks on Blob objects. You may need to wrap BlobDataItem in a Blob before using it as the request body.
-const blob = new BlobDataItem(encoder) // or new Blob([new BlobDataItem(encoder)], {type: encoder.contentType})
-
-const options = {
-  method: "post",
-  body: blob
-}
-
-await fetch("https://httpbin.org/post", options)
-```
-
-6. If your HTTP client supports async iterables, you can use the encoder like this:
+4. If your HTTP client supports async iterables, you can use the encoder like this:
 
 ```js
 import {FormDataEncoder} from "form-data-encoder"
@@ -242,7 +133,9 @@ const options = {
   body: encoder
 }
 
-await fetch("https://httpbin.org/post", options)
+const response = await fetch("https://httpbin.org/post", options)
+
+console.log(await response.json())
 ```
 
 ## API
@@ -274,7 +167,7 @@ Returns the Content-Length header value, if known.
 
 ##### `headers`
 
-Returns a headers object with Content-Type and, when known, Content-Length.
+Returns a headers object with Content-Type and, when known, Content-Length. Header lookup is case insensitive.
 
 #### Instance methods
 
@@ -286,6 +179,26 @@ This method **will not** read files or split large values into smaller chunks.
 ##### `stream(): ReadableStream<Uint8Array<ArrayBuffer>>`
 
 Returns a [`ReadableStream`](https://developer.mozilla.org/en-US/docs/Web/API/ReadableStream) which upon reading returns the data contained within the multipart-encoded form-data.
+
+##### `text(): Promise<string>`
+
+Reads the entire form as UTF-8 text. Requires a known content length. Binary file contents may not decode correctly as UTF-8.
+
+##### `textStream(): ReadableStream<string>`
+
+Streams the encoded form as UTF-8 decoded strings.
+
+##### `arrayBuffer(): Promise<ArrayBuffer>`
+
+Reads the entire encoded form into an ArrayBuffer. Requires a known content length.
+
+##### `bytes(): Promise<Uint8Array>`
+
+Reads the entire encoded form into a Uint8Array. Requires a known content length.
+
+##### `values()` and `encode()`
+
+Deprecated aliases for `parts()` and the async iterator, respectively.
 
 ##### `[Symbol.iterator](): IterableIterator<FormDataEncoderPart>`
 

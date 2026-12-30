@@ -1,7 +1,7 @@
-type Unwrap<T> = T extends Generator<infer Y> ? Y : T
+type Unwrap<T> = T extends IterableIterator<infer Y> ? Y : T
 
 // biome-ignore lint/suspicious/noExplicitAny: Intended use of amy
-function skipIterationsSync<T extends Generator<any>>(
+function skipIterationsSync<T extends IterableIterator<any>>(
   iterable: T,
   iterations = 1
 ): IteratorResult<Unwrap<T>, void> {

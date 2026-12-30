@@ -1,5 +1,3 @@
-// @ts-nocheck: Fix types later
-
 import assert from "node:assert/strict"
 import {readFile} from "node:fs/promises"
 import {EOL} from "node:os"
