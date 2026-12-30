@@ -1,6 +1,6 @@
 # form-data-encoder
 
-Encode `FormData` content as `multipart/form-data`.
+Encode `FormData` content as `multipart/form-data` or another multipart subtype.
 
 [![Code Coverage](https://codecov.io/github/octet-stream/form-data-encoder/coverage.svg?branch=main)](https://codecov.io/github/octet-stream/form-data-encoder?branch=main)
 [![CI](https://github.com/octet-stream/form-data-encoder/workflows/CI/badge.svg)](https://github.com/octet-stream/form-data-encoder/actions/workflows/ci.yml)
@@ -245,6 +245,27 @@ const options = {
 await fetch("https://httpbin.org/post", options)
 ```
 
+7. To encode a `multipart/mixed` body, set `multipartSubtype` to `"mixed"`.
+
+```js
+import {FormData, File} from "formdata-node"
+import {FormDataEncoder} from "form-data-encoder"
+
+const form = new FormData()
+
+form.append("note", "Hello!")
+form.append("data", new File(["{}"], "data.json", {type: "application/json"}))
+
+const encoder = new FormDataEncoder(form, {multipartSubtype: "mixed"})
+
+console.log(encoder.contentType) // multipart/mixed; boundary=...
+```
+
+The encoder preserves the order of the parts and the media type of each file.
+It emits `Content-Disposition` only for `multipart/form-data`, so other subtypes
+omit field names and filenames. The encoder provides multipart framing and does
+not add subtype-specific parameters or headers.
+
 ## API
 
 ### `class FormDataEncoder`
@@ -254,9 +275,10 @@ await fetch("https://httpbin.org/post", options)
   - **{FormDataLike}** form - FormData object to encode. This object must be a spec-compatible FormData implementation.
   - **{string}** [boundary] - An optional boundary string that will be used by the encoder. If no boundary is provided, FormDataEncoder generates one automatically.
   - **{object}** [options] - FormDataEncoder options.
+  - **{string}** [options.multipartSubtype = "form-data"] - A case-insensitive [media subtype name](https://www.rfc-editor.org/rfc/rfc6838#section-4.2), such as `"mixed"` or `"alternative"`. Omit the `multipart/` prefix and any parameters. Invalid names throw a `TypeError`.
   - **{boolean}** [options.enableAdditionalHeaders = false] - When enabled, the encoder emits additional headers for each part, such as `Content-Length`. Web clients do not include these headers. Enabling this option may cause errors if the receiver does not accept additional headers in `multipart/form-data`.
 
-Creates a `multipart/form-data` encoder.
+Creates a multipart encoder. You can also pass `options` as the second argument to use an automatically generated boundary.
 
 #### Instance properties
 

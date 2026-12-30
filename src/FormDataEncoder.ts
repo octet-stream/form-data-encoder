@@ -20,6 +20,12 @@ export type FormDataBytes = Uint8Array<ArrayBuffer>
 
 export interface FormDataEncoderOptions {
   /**
+   * Multipart subtype, without the `multipart/` prefix. Defaults to `form-data`.
+   * Other subtypes omit the form-data Content-Disposition header on each part.
+   */
+  multipartSubtype?: string
+
+  /**
    * When enabled, the encoder will emit additional per part headers, such as `Content-Length`.
    *
    * Please note that the web clients do not include these, so when enabled this option might cause an error if `multipart/form-data` does not consider additional headers.
@@ -29,9 +35,8 @@ export interface FormDataEncoderOptions {
   enableAdditionalHeaders?: boolean
 }
 
-const defaultOptions: FormDataEncoderOptions = {
-  enableAdditionalHeaders: false
-}
+// RFC 6838, section 4.2, restricted-name
+const subtypePattern = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,126}$/i
 
 const readonlyProp: PropertyDescriptor = {writable: false, configurable: false}
 
@@ -133,7 +138,7 @@ export class FormDataEncoder {
   constructor(form: FormDataLike, boundary: string)
 
   /**
-   * Creates multipart/form-data encoder with additional options.
+   * Creates a multipart encoder with additional options.
    *
    * @param form FormData object to encode. This object must be a spec-compatible FormData implementation.
    * @param options Additional options
@@ -173,15 +178,28 @@ export class FormDataEncoder {
       throw new TypeError("Expected options argument to be an object.")
     }
 
+    const {multipartSubtype = "form-data", enableAdditionalHeaders = false} =
+      options ?? {}
+
+    if (
+      typeof multipartSubtype !== "string" ||
+      !subtypePattern.test(multipartSubtype)
+    ) {
+      throw new TypeError("Expected a valid multipart subtype name.")
+    }
+
     this.#form = Array.from(form.entries())
 
-    this.#options = {...defaultOptions, ...options}
+    this.#options = {
+      multipartSubtype: multipartSubtype.toLowerCase(),
+      enableAdditionalHeaders
+    }
 
     this.#CRLF_BYTES = this.#encoder.encode(this.#CRLF)
     this.#CRLF_BYTES_LENGTH = this.#CRLF_BYTES.byteLength
 
     this.boundary = boundary
-    this.contentType = `multipart/form-data; boundary=${this.boundary}`
+    this.contentType = `multipart/${this.#options.multipartSubtype}; boundary=${this.boundary}`
 
     this.#footer = this.#encoder.encode(
       `${this.#DASHES}${this.boundary}${this.#DASHES}${this.#CRLF.repeat(2)}`
@@ -209,18 +227,22 @@ export class FormDataEncoder {
   }
 
   #getFieldHeader(name: string, value: FormDataEncoderPart): FormDataBytes {
-    let header = ""
+    const file = isFile(value)
+    let header = `${this.#DASHES}${this.boundary}`
 
-    header += `${this.#DASHES}${this.boundary}${this.#CRLF}`
-    header += `Content-Disposition: form-data; name="${escapeName(name)}"`
+    if (this.#options.multipartSubtype === "form-data") {
+      header += `${this.#CRLF}Content-Disposition: form-data; name="${escapeName(name)}"`
+      if (file) {
+        header += `; filename="${escapeName(value.name)}"`
+      }
+    }
 
-    if (isFile(value)) {
-      header += `; filename="${escapeName(value.name)}"${this.#CRLF}`
-      header += `Content-Type: ${value.type || "application/octet-stream"}`
+    if (file) {
+      header += `${this.#CRLF}Content-Type: ${value.type || "application/octet-stream"}`
     }
 
     if (this.#options.enableAdditionalHeaders === true) {
-      const size = isFile(value) ? value.size : value.byteLength
+      const size = file ? value.size : value.byteLength
       if (size != null && !isNaN(size)) {
         header += `${this.#CRLF}Content-Length: ${size}`
       }
