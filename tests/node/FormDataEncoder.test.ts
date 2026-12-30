@@ -118,6 +118,106 @@ test("Has content-type string with custom boundary string", () => {
   assert.equal(encoder.contentType, `multipart/form-data; boundary=${expected}`)
 })
 
+test("Encodes multipart/mixed fields and files without Content-Disposition", async () => {
+  const form = new FormData()
+  const file = new File(["{}"], "data.json", {type: "application/json"})
+
+  form.append("field", "café")
+  form.append("file", file)
+
+  const encoder = new FormDataEncoder(form, "example", {
+    multipartSubtype: "mixed"
+  })
+  const expected = [
+    "--example",
+    "",
+    "café",
+    "--example",
+    "Content-Type: application/json",
+    "",
+    "{}",
+    "--example--",
+    "",
+    ""
+  ].join("\r\n")
+
+  assert.equal(encoder.contentType, "multipart/mixed; boundary=example")
+  assert.equal(encoder.headers["Content-Type"], encoder.contentType)
+  assert.equal(
+    encoder.headers["Content-Length"],
+    String(Buffer.byteLength(expected))
+  )
+  assert.equal([...encoder.parts()][4], file)
+  assert.equal(await encoder.text(), expected)
+  assert.deepEqual(await encoder.bytes(), new Uint8Array(Buffer.from(expected)))
+  assert.equal(await readStream(encoder, true), expected)
+})
+
+test("Supports other multipart subtypes with additional headers", async () => {
+  const form = new FormData()
+
+  form.append("field", "")
+  form.append("file", new File(["abc"], "file"))
+
+  const encoder = new FormDataEncoder(form, {
+    multipartSubtype: "alternative",
+    enableAdditionalHeaders: true
+  })
+  const expected = [
+    `--${encoder.boundary}`,
+    "Content-Length: 0",
+    "",
+    "",
+    `--${encoder.boundary}`,
+    "Content-Type: application/octet-stream",
+    "Content-Length: 3",
+    "",
+    "abc",
+    `--${encoder.boundary}--`,
+    "",
+    ""
+  ].join("\r\n")
+
+  assert.equal(
+    encoder.contentType,
+    `multipart/alternative; boundary=${encoder.boundary}`
+  )
+  assert.equal(encoder.contentLength, String(Buffer.byteLength(expected)))
+  assert.equal(await readStream(encoder, true), expected)
+})
+
+test("Treats the form-data subtype case-insensitively", async () => {
+  const form = new FormData()
+
+  form.append("file", new File(["abc"], "file.txt"))
+
+  const encoder = new FormDataEncoder(form, "example", {
+    multipartSubtype: "Form-Data"
+  })
+  const original = new FormDataEncoder(form, "example")
+
+  assert.equal(encoder.contentType, original.contentType)
+  assert.equal(
+    await readStream(encoder, true),
+    await readStream(original, true)
+  )
+})
+
+test("Rejects invalid multipart subtype names", () => {
+  for (const multipartSubtype of [
+    "",
+    "multipart/mixed",
+    "mixed; boundary=other",
+    "mixed\r\nX-Header: value",
+    "a".repeat(128)
+  ]) {
+    assert.throws(
+      () => new FormDataEncoder(new FormData(), {multipartSubtype}),
+      TypeError
+    )
+  }
+})
+
 test("Has contentLength property", async () => {
   const encoder = new FormDataEncoder(new FormData())
 
